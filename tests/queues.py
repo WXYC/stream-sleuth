@@ -1,7 +1,7 @@
 """A person's edits to a review-queue CSV, for the score and queue tests.
 
-``edit_queue`` reads a queue the way ``evaluation.queues`` does (a byte-order mark is allowed) and
-writes it back as a person would leave it, so a test holds the bytes a rescore must keep.
+``edit_queue`` reads a queue (a byte-order mark is allowed) and writes it back with the cells set,
+so a test holds the bytes a rescore must keep.
 """
 
 from __future__ import annotations
@@ -26,9 +26,11 @@ def edit_queue(
 ) -> bytes:
     """Set ``cells`` in the rows whose columns equal ``where`` (default: the first row); return the bytes.
 
-    With ``spreadsheet=True`` the file is saved as Excel or Sheets would: a byte-order mark, CRLF
-    line endings, every field quoted, and booleans upper-cased. With no ``cells`` that is the only
-    change. A cell the queue has no column for is refused, so a misspelled name cannot add one.
+    With ``spreadsheet=True`` the file is saved with a byte-order mark, CRLF line endings, every
+    field quoted, and booleans upper-cased, and nothing else changes when no ``cells`` are given.
+    A queue holding only its header is saved with that header. This stylizes a spreadsheet's save;
+    it does not reproduce what Excel or Sheets write. A cell the queue has no column for is refused,
+    so a misspelled name cannot add one, and so are cells when no row matches ``where``.
     """
     with path.open(encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
@@ -37,7 +39,7 @@ def edit_queue(
     if unknown:
         raise ValueError(f"{path.name} has no column {', '.join(unknown)}")
     chosen = rows[:1] if where is None else [r for r in rows if r.items() >= where.items()]
-    if not chosen:
+    if cells and not chosen:
         raise ValueError(f"no row of {path.name} matches {dict(where or {})}")
     for row in chosen:
         row.update(cells)
