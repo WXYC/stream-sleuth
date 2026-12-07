@@ -34,10 +34,12 @@ def emission(
 ) -> Emission:
     """An emission of ``track`` at grid offset ``at`` of ``hour``, as ``read_results`` returns it.
 
-    ``source`` is ``"shazam"`` or ``"local"`` (Olaf). An Olaf one carries ``confidence``, a
+    ``source`` is ``"shazam"`` or ``"local"`` (Olaf); anything else is refused. An Olaf one carries ``confidence``, a
     ``ref_key`` (``STAGE`` unless given), and both offsets (0.0 unless given); a Shazam one carries
     both offsets or neither, and a ``ref_key`` only when given. The two offsets are set together.
     """
+    if source not in ("shazam", "local"):
+        raise ValueError(f'source is "shazam" or "local" (Olaf), not {source!r}')
     offsets = {"query_offset_s": query_offset_s, "ref_start_s": ref_start_s}
     given = {k: v for k, v in offsets.items() if v is not None}
     if len(given) == 1:

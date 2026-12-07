@@ -50,3 +50,10 @@ def test_a_spreadsheet_save_adds_a_mark_crlf_quotes_and_upper_case_booleans(queu
         == BOM + b'"leg","verdict","flag"\r\n"12s/shazam","","TRUE"\r\n"12s/olaf","","FALSE"\r\n'
     )
     assert read_queue(queue)[0]["flag"] == "TRUE"
+
+
+def test_a_cell_the_queue_has_no_column_for_is_refused(queue: Path) -> None:
+    with pytest.raises(ValueError, match="verdicts"):
+        edit_queue(queue, verdicts="correct")
+
+    assert queue.read_bytes() == PLAIN.encode()

@@ -86,3 +86,9 @@ def test_leg_scores_holds_each_tags_verdicts_against_the_plays() -> None:
     assert list(legs) == ["12s/shazam", "12s/olaf"]
     assert legs["12s/shazam"].verdicts == attribute(plays, shazam)
     assert legs["12s/olaf"].verdicts == attribute(plays, olaf)
+
+
+@pytest.mark.parametrize("source", ["olaf", "Shazam", ""])
+def test_a_source_other_than_shazam_or_local_is_refused(source: str) -> None:
+    with pytest.raises(ValueError, match="source"):
+        emission(MOLINA, 30.0, source=source)
