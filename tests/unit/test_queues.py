@@ -127,7 +127,9 @@ def test_an_artist_credit_does_not_swallow_the_title_in_the_similarity() -> None
 def test_a_co_credit_in_another_order_is_the_same_artist_in_the_near_miss_label() -> None:
     records = one_play("Cass McCombs & Chris Cohen", "la paradoja")
 
-    [row] = near_misses([_hit(("Chris Cohen, Cass McCombs", "Otra Cancion", ""), 120.0)], records)
+    [row] = near_misses(
+        [emission(("Chris Cohen, Cass McCombs", "Otra Cancion", ""), 120.0)], records
+    )
 
     assert (row["play_id"], row["matched_on"]) == (1, "artist")
 
@@ -337,8 +339,8 @@ def test_a_co_credit_in_another_order_agrees_across_recognizers() -> None:
     olaf = ("Cass McCombs, Chris Cohen", UNLOGGED[1], UNLOGGED[2])
     different = ("Cass McCombs, Jessica Pratt", UNLOGGED[1], UNLOGGED[2])
 
-    agreed = false_positives([_hit(shazam, 750.0)], [other(olaf, 750.0)])
-    apart = false_positives([_hit(shazam, 750.0)], [other(different, 750.0)])
+    agreed = false_positives([emission(shazam, 750.0)], [emission(olaf, 750.0, source="local")])
+    apart = false_positives([emission(shazam, 750.0)], [emission(different, 750.0, source="local")])
 
     assert [r["preflag"] for r in agreed] == [LIKELY, LIKELY]
     assert [r["preflag"] for r in apart] == ["", ""]
