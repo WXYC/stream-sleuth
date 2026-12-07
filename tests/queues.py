@@ -28,9 +28,14 @@ def edit_queue(
 
     With ``spreadsheet=True`` the file is saved as Excel or Sheets would: a byte-order mark, CRLF
     line endings, every field quoted, and booleans upper-cased. With no ``cells`` that is the only
-    change.
+    change. A cell the queue has no column for is refused, so a misspelled name cannot add one.
     """
-    rows = read_queue(path)
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        columns, rows = list(reader.fieldnames or []), list(reader)
+    unknown = sorted(set(cells) - set(columns))
+    if unknown:
+        raise ValueError(f"{path.name} has no column {', '.join(unknown)}")
     chosen = rows[:1] if where is None else [r for r in rows if r.items() >= where.items()]
     if not chosen:
         raise ValueError(f"no row of {path.name} matches {dict(where or {})}")
@@ -41,7 +46,7 @@ def edit_queue(
     with path.open("w", encoding="utf-8-sig" if spreadsheet else "utf-8", newline="") as f:
         writer = csv.DictWriter(
             f,
-            list(rows[0]),
+            columns,
             quoting=csv.QUOTE_ALL if spreadsheet else csv.QUOTE_MINIMAL,
             lineterminator="\r\n",
         )
