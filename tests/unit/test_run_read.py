@@ -78,6 +78,8 @@ def test_a_line_in_the_merged_store_format_reads_back_and_converts(tmp_path: Pat
     result = read_results([ResultStore(path)], {SHAZAM})
     assert result.uncovered == {}
     assert result.scored == {KEY}
+    # A literal, not tests.emissions.emission: that helper is pinned against to_identification,
+    # so building the expected value with it would compare the helper with itself.
     assert result.emissions == [
         Emission(
             KEY,
@@ -125,6 +127,7 @@ def test_an_olaf_answer_is_local_with_its_confidence_offsets_and_ref_key(tmp_pat
         "matched", identity=olaf_identity("rotation"), label="Sonamos", confidence=42.0,
         ref_key="ab" * 20, query_offset_s=3.5, ref_start_s=61.0,
     )  # fmt: skip
+    # A literal, not tests.emissions.emission, for the reason given above.
     assert to_identification(_stored(tmp_path, record)) == Emission(
         (f"{HOUR}#45+12@128k", olaf_identity("rotation")),
         ClipAddress(HOUR, 45, 12, "128k"),

@@ -437,6 +437,8 @@ def test_the_span_follows_the_capture_length_of_the_runs_last_emission() -> None
 
     def flagged(length_s: int) -> str:
         address = ClipAddress(HOUR, 750, length_s)
+        # A literal: tests.emissions.emission ties the identity's segment to the address's length,
+        # and this answer is a 20 s address under the 12 s Shazam identity.
         answer = Emission((address.key, SHAZAM), address, unlogged(750.0).found)
         rows = false_positives([answer], [emission(UNLOGGED, 765.0, source="local")])
         return next(r["preflag"] for r in rows if r["recognizer"] == SHAZAM)
