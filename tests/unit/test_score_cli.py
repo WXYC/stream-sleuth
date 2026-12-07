@@ -998,7 +998,9 @@ def test_a_run_that_grew_after_it_was_labeled_is_logged_and_not_applied(
 ) -> None:
     mixed_store(data)
     run_cli(data)
-    filled = fill_verdict(data / FP_QUEUE, "unlogged-correct")  # the run of two at 750 and 765
+    filled = edit_queue(
+        data / FP_QUEUE, verdict="unlogged-correct"
+    )  # the run of two at 750 and 765
     add_shazam(data, ClipAddress(HOUR, 780, 12), UNLOGGED)  # the run now ends later and holds three
     caplog.set_level("WARNING")
 
@@ -1019,10 +1021,13 @@ def test_an_unchanged_run_still_applies_whatever_a_spreadsheet_made_of_its_exten
 ) -> None:
     mixed_store(data)
     run_cli(data)
-    fill_verdict(data / FP_QUEUE, "unlogged-correct")
+    edit_queue(data / FP_QUEUE, verdict="unlogged-correct")
     [row] = read_queue(data / FP_QUEUE)
-    set_cells(
-        data / FP_QUEUE, "12s/shazam", emissions=emissions, last_address=f" {row['last_address']} "
+    edit_queue(
+        data / FP_QUEUE,
+        {"leg": "12s/shazam"},
+        emissions=emissions,
+        last_address=f" {row['last_address']} ",
     )
 
     run_cli(data)
@@ -1037,7 +1042,7 @@ def test_a_run_that_filled_a_gap_in_its_middle_is_not_applied(
     add_shazam(data, ClipAddress(HOUR, 750, 12), UNLOGGED)
     add_shazam(data, ClipAddress(HOUR, 780, 12), UNLOGGED)
     run_cli(data)
-    filled = fill_verdict(data / FP_QUEUE, "unlogged-correct")
+    filled = edit_queue(data / FP_QUEUE, verdict="unlogged-correct")
     add_shazam(data, ClipAddress(HOUR, 765, 12), UNLOGGED)
     caplog.set_level("WARNING")
 
@@ -1055,8 +1060,8 @@ def test_an_emissions_cell_that_is_not_the_whole_count_is_a_mismatch_never_trunc
 ) -> None:
     mixed_store(data)
     run_cli(data)
-    fill_verdict(data / FP_QUEUE, "unlogged-correct")
-    set_cells(data / FP_QUEUE, "12s/shazam", emissions=emissions)
+    edit_queue(data / FP_QUEUE, verdict="unlogged-correct")
+    edit_queue(data / FP_QUEUE, {"leg": "12s/shazam"}, emissions=emissions)
     caplog.set_level("WARNING")
 
     run_cli(data)
