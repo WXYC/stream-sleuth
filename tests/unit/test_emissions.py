@@ -102,9 +102,9 @@ SAVED = BOM + b'"leg","verdict","flag"\r\n"12s/shazam","","TRUE"\r\n"12s/olaf","
 HEADER = "leg,verdict,flag\r\n"
 
 
-def _queue(tmp_path: Path, text: str = PLAIN) -> Path:
+def _queue(tmp_path: Path, text: str | bytes = PLAIN) -> Path:
     path = tmp_path / "queue.csv"
-    path.write_text(text, encoding="utf-8", newline="")
+    path.write_bytes(text.encode() if isinstance(text, str) else text)
     return path
 
 
@@ -117,7 +117,12 @@ def _queue(tmp_path: Path, text: str = PLAIN) -> Path:
                      PLAIN.replace(",,False", ",ok,False"), id="the rows where selects"),
         pytest.param(PLAIN, None, {"verdict": ""}, False, PLAIN, id="an unchanged cell, no change"),
         pytest.param(PLAIN, None, {}, False, PLAIN, id="no cells, no change"),
-        pytest.param(PLAIN, {"leg": "6s/olaf"}, {}, False, PLAIN, id="no cells, no row matched"),
+        pytest.param(PLAIN, {}, {}, False, PLAIN, id="an empty where is the default"),
+        pytest.param(PLAIN, {}, {"verdict": "ok"}, False, PLAIN.replace(",,True", ",ok,True"),
+                     id="an empty where edits only the first row"),
+        pytest.param(BOM + PLAIN.encode(), None, {"verdict": "ok"}, False,
+                     BOM + PLAIN.replace(",,True", ",ok,True").encode(),
+                     id="a plain edit keeps a byte-order mark"),
         pytest.param(PLAIN, None, {}, True, SAVED, id="a spreadsheet save"),
         pytest.param(HEADER, None, {}, False, HEADER, id="a header-only queue"),
         pytest.param(HEADER, None, {}, True, BOM + b'"leg","verdict","flag"\r\n',
@@ -126,7 +131,7 @@ def _queue(tmp_path: Path, text: str = PLAIN) -> Path:
 )  # fmt: skip
 def test_edit_queue_changes_only_the_cells_and_the_save_style(
     tmp_path: Path,
-    text: str,
+    text: str | bytes,
     where: dict[str, str] | None,
     cells: dict[str, str],
     spreadsheet: bool,
@@ -141,19 +146,24 @@ def test_edit_queue_changes_only_the_cells_and_the_save_style(
 
 
 @pytest.mark.parametrize(
-    ("text", "where"),
+    ("text", "where", "cells", "match"),
     [
-        pytest.param(PLAIN, {"leg": "6s/olaf"}, id="a where that matches no row"),
-        pytest.param(HEADER, None, id="a header-only queue"),
+        pytest.param(PLAIN, {"leg": "6s/olaf"}, {"verdict": "wrong"}, "no row",
+                     id="a where that matches no row"),
+        pytest.param(PLAIN, {"leg": "6s/olaf"}, {}, "no row",
+                     id="a where that matches no row, with no cells"),
+        pytest.param(HEADER, None, {"verdict": "wrong"}, "no row",
+                     id="a cell for a header-only queue"),
+        pytest.param("", None, {}, "no header", id="an empty file"),
     ],
-)
-def test_a_cell_with_no_row_to_go_in_is_refused(
-    tmp_path: Path, text: str, where: dict[str, str] | None
+)  # fmt: skip
+def test_an_edit_with_nothing_to_go_in_is_refused(
+    tmp_path: Path, text: str, where: dict[str, str] | None, cells: dict[str, str], match: str
 ) -> None:
     path = _queue(tmp_path, text)
 
-    with pytest.raises(ValueError, match="no row"):
-        edit_queue(path, where, verdict="wrong")
+    with pytest.raises(ValueError, match=match):
+        edit_queue(path, where, spreadsheet=True, **cells)
 
     assert path.read_bytes() == text.encode()
 
