@@ -1,7 +1,8 @@
-"""``tests.emissions`` and ``tests.queues``: the in-memory fixtures hold what the writers write.
+"""``tests.emissions`` and ``tests.queues``: the fixtures hold what the writers write.
 
 ``emission`` must equal what ``results.to_identification`` makes of a record filed through
-``tests.stores``, so a fixture cannot drift from the store format it stands in for.
+``tests.stores``, so a fixture cannot drift from the store format it stands in for. ``edit_queue``
+must change only the cells and the save style it is asked to.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from evaluation.results import ResultStore, to_identification
 from evaluation.score import attribute, plays_from
 from tests.emissions import emission, leg_scores
 from tests.plays import HOUR, MOLINA, PRATT, RECORDS, STAGE
+from tests.queues import edit_queue
 from tests.stores import olaf_record, shazam_record
 
 ADDRESS = f"{HOUR}#195+12@128k"
@@ -92,3 +94,74 @@ def test_leg_scores_holds_each_tags_verdicts_against_the_plays() -> None:
 def test_a_source_other_than_shazam_or_local_is_refused(source: str) -> None:
     with pytest.raises(ValueError, match="source"):
         emission(MOLINA, 30.0, source=source)
+
+
+BOM = b"\xef\xbb\xbf"
+PLAIN = "leg,verdict,flag\r\n12s/shazam,,True\r\n12s/olaf,,False\r\n"
+SAVED = BOM + b'"leg","verdict","flag"\r\n"12s/shazam","","TRUE"\r\n"12s/olaf","","FALSE"\r\n'
+HEADER = "leg,verdict,flag\r\n"
+
+
+def _queue(tmp_path: Path, text: str = PLAIN) -> Path:
+    path = tmp_path / "queue.csv"
+    path.write_text(text, encoding="utf-8", newline="")
+    return path
+
+
+@pytest.mark.parametrize(
+    ("text", "where", "cells", "spreadsheet", "expected"),
+    [
+        pytest.param(PLAIN, None, {"verdict": "ok"}, False, PLAIN.replace(",,True", ",ok,True"),
+                     id="the first row by default"),
+        pytest.param(PLAIN, {"leg": "12s/olaf"}, {"verdict": "ok"}, False,
+                     PLAIN.replace(",,False", ",ok,False"), id="the rows where selects"),
+        pytest.param(PLAIN, None, {"verdict": ""}, False, PLAIN, id="an unchanged cell, no change"),
+        pytest.param(PLAIN, None, {}, False, PLAIN, id="no cells, no change"),
+        pytest.param(PLAIN, {"leg": "6s/olaf"}, {}, False, PLAIN, id="no cells, no row matched"),
+        pytest.param(PLAIN, None, {}, True, SAVED, id="a spreadsheet save"),
+        pytest.param(HEADER, None, {}, False, HEADER, id="a header-only queue"),
+        pytest.param(HEADER, None, {}, True, BOM + b'"leg","verdict","flag"\r\n',
+                     id="a header-only spreadsheet save"),
+    ],
+)  # fmt: skip
+def test_edit_queue_changes_only_the_cells_and_the_save_style(
+    tmp_path: Path,
+    text: str,
+    where: dict[str, str] | None,
+    cells: dict[str, str],
+    spreadsheet: bool,
+    expected: str | bytes,
+) -> None:
+    path = _queue(tmp_path, text)
+
+    saved = edit_queue(path, where, spreadsheet=spreadsheet, **cells)
+
+    assert saved == (expected.encode() if isinstance(expected, str) else expected)
+    assert path.read_bytes() == saved
+
+
+@pytest.mark.parametrize(
+    ("text", "where"),
+    [
+        pytest.param(PLAIN, {"leg": "6s/olaf"}, id="a where that matches no row"),
+        pytest.param(HEADER, None, id="a header-only queue"),
+    ],
+)
+def test_a_cell_with_no_row_to_go_in_is_refused(
+    tmp_path: Path, text: str, where: dict[str, str] | None
+) -> None:
+    path = _queue(tmp_path, text)
+
+    with pytest.raises(ValueError, match="no row"):
+        edit_queue(path, where, verdict="wrong")
+
+    assert path.read_bytes() == text.encode()
+
+
+def test_a_cell_the_queue_has_no_column_for_is_refused(tmp_path: Path) -> None:
+    path = _queue(tmp_path)
+
+    with pytest.raises(ValueError, match="verdicts"):
+        edit_queue(path, verdicts="correct")
+
+    assert path.read_bytes() == PLAIN.encode()
